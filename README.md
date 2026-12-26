@@ -35,7 +35,7 @@ This fork includes practical build and runtime updates for integration into cust
 
 - Modernized CMake configuration defaults for local performance-focused builds.
 - Native CPU optimization path enabled via `-march=native` (non-MSVC) with explicit toggle support.
-- LTO/IPO support enabled by default when the toolchain supports it.
+- LTO/IPO is disabled and not supported (`SVT_ENABLE_LTO` was removed); `build.sh` prefers clang over gcc.
 - Portable runtime library search paths enabled for UNIX platforms (`$ORIGIN` on Linux, `@loader_path` on macOS).
 - CMake cleanup in codec-related directories by replacing global directory directives with target-scoped includes.
 - Encoder-side compatibility adjustments for integration with `hq_converter`.

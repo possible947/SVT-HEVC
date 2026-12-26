@@ -1,7 +1,4 @@
 cmake_minimum_required(VERSION 3.5)
-if(POLICY CMP0069)
-    cmake_policy(SET CMP0069 NEW)
-endif()
 set(project_name "svt-hevc")
 
 if("${CMAKE_CURRENT_SOURCE_DIR}" STREQUAL "${CMAKE_CURRENT_BINARY_DIR}")
@@ -29,12 +26,13 @@ endif()
 include(GNUInstallDirs)
 include(CheckCCompilerFlag)
 
-# Performance-oriented defaults for modern local builds.
-set(_svt_lto_default ON)
-if(MSVC)
-    set(_svt_lto_default OFF)
+# LTO/IPO is not supported in this fork.
+if(SVT_ENABLE_LTO)
+    message(FATAL_ERROR "SVT_ENABLE_LTO was removed: LTO/IPO is not supported in this fork.")
 endif()
+set(CMAKE_INTERPROCEDURAL_OPTIMIZATION OFF)
 
+# Performance-oriented defaults for modern local builds.
 set(_svt_native_default ON)
 if(MSVC)
     set(_svt_native_default OFF)
@@ -51,7 +49,6 @@ if(UNIX)
     set(_svt_rpath_default ON)
 endif()
 
-option(SVT_ENABLE_LTO "Enable interprocedural optimization (LTO/IPO) when supported." ${_svt_lto_default})
 option(SVT_ENABLE_FULL_STATIC "Build fully static executables where supported." OFF)
 option(SVT_ENABLE_PORTABLE_RPATH "Use portable build RPATH suitable for side-by-side binaries." ${_svt_rpath_default})
 option(SVT_ENABLE_INSTALL_RPATH "Set install RPATH to locate libraries under the install prefix." ${_svt_rpath_default})
@@ -85,7 +82,6 @@ if(NOT DEFINED CMAKE_INSTALL_PREFIX OR CMAKE_INSTALL_PREFIX STREQUAL "")
     set(CMAKE_INSTALL_PREFIX "/usr/local" CACHE PATH "..." FORCE)
 endif()
 message(STATUS "CMAKE_INSTALL_PREFIX = ${CMAKE_INSTALL_PREFIX}")
-message(STATUS "SVT_ENABLE_LTO = ${SVT_ENABLE_LTO}")
 message(STATUS "SVT_ENABLE_FULL_STATIC = ${SVT_ENABLE_FULL_STATIC}")
 message(STATUS "SVT_ENABLE_PORTABLE_RPATH = ${SVT_ENABLE_PORTABLE_RPATH}")
 message(STATUS "SVT_ENABLE_INSTALL_RPATH = ${SVT_ENABLE_INSTALL_RPATH}")
@@ -142,17 +138,6 @@ if(UNIX)
     endif()
 endif()
 
-if(SVT_ENABLE_LTO)
-    include(CheckIPOSupported)
-    check_ipo_supported(RESULT ipo_supported OUTPUT ipo_error)
-    if(ipo_supported)
-        set(CMAKE_INTERPROCEDURAL_OPTIMIZATION ON)
-        message(STATUS "IPO/LTO enabled")
-    else()
-        message(WARNING "SVT_ENABLE_LTO is ON but IPO is not supported: ${ipo_error}")
-    endif()
-endif()
-
 if(SVT_ENABLE_FULL_STATIC)
     if(MSVC)
         message(WARNING "SVT_ENABLE_FULL_STATIC is not implemented for MSVC in this scaffold")
@@ -186,11 +171,9 @@ set(flags_to_test
     -Wformat-security
     -fPIE
     -fPIC
-    -D_FORTIFY_SOURCE=2
-    /GS
-    /sdl)
+    -D_FORTIFY_SOURCE=2)
 if(MSVC)
-    list(APPEND flags_to_test /MP)
+    list(APPEND flags_to_test /GS /sdl /MP)
 else()
     list(INSERT flags_to_test 0 -Wall)
     #for Mingw64 support, see https://gcc.gnu.org/bugzilla/show_bug.cgi?id=65782
@@ -203,8 +186,8 @@ else()
         list(APPEND flags_to_test -march=native)
     endif()
 endif()
-set(release_flags_to_test
-    -O3)
+# CMake's default Release flags already contain -O3.
+set(release_flags_to_test)
 set(debug_flags_to_test
     -O0)
 
