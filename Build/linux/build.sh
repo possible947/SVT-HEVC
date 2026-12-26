@@ -48,7 +48,7 @@ echo_help() {
     cat << EOF
 Usage: $0 [OPTION] ... -- [OPTIONS FOR CMAKE]
 -a, --all, all          Builds release and debug
-    --cc, cc=*          Set C compiler [$CC]
+    --cc, cc=*          Set C compiler, must be clang [$CC]
     --cpp, cpp          Compile source files with cpp compiler
     --cxx, cxx          Set CPP compiler [$CXX], Only makes sense with
                             --cpp
@@ -195,20 +195,6 @@ parse_options() {
         esac
     done
 }
-
-# Defines
-if [ -z "$CC" ] && [ "$(uname -a | cut -c1-5)" != "MINGW" ]; then
-    if check_executable clang; then
-        CC=$(check_executable -p clang)
-    elif check_executable gcc; then
-        CC=$(check_executable -p gcc)
-    elif check_executable icc "/opt/intel/bin"; then
-        CC=$(check_executable -p icc "/opt/intel/bin")
-    else
-        CC=$(check_executable -p cc)
-    fi
-    export CC
-fi
 
 if [ -z "$jobs" ]; then
     if getconf _NPROCESSORS_ONLN > /dev/null 2>&1; then
@@ -370,6 +356,18 @@ else
             esac
         fi
     done
+fi
+
+# Defines
+# Linux and macOS builds must use clang (MinGW is left as is).
+if [ "$(uname -a | cut -c1-5)" != "MINGW" ]; then
+    if [ -z "$CC" ]; then
+        check_executable clang || die "Error, clang was not found. Install clang or pass cc=<path to clang>."
+        CC=$(check_executable -p clang)
+        export CC
+    fi
+    "$CC" --version 2> /dev/null | grep -qi clang ||
+        die "Error, '$CC' is not clang. Linux and macOS builds require clang."
 fi
 
 if [ "${PATH#*\/usr\/local\/bin}" = "$PATH" ]; then
